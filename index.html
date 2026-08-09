@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NUM INFO OSINT</title>
+    <style>
+        :root {
+            --bg-main: #050505;
+            --bg-secondary: #0b0b0f;
+            --accent-purple: #7c3aed;
+            --accent-bright: #a855f7;
+            --accent-highlight: #c084fc;
+            --text-primary: #ffffff;
+            --text-secondary: #a1a1aa;
+            --glass-bg: rgba(20, 20, 30, 0.6);
+            --glass-border: rgba(124, 58, 237, 0.15);
+            --glass-border-hover: rgba(124, 58, 237, 0.3);
+            --error: #ef4444;
+            --success: #22c55e;
+            --warning: #f59e0b;
+            --info: #3b82f6;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--bg-main);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+            line-height: 1.6;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: -50%; left: -50%;
+            width: 200%; height: 200%;
+            background:
+                radial-gradient(circle at 20% 80%, rgba(124,58,237,0.08) 0%, transparent 50%),
+                radial-gradient(circle at 80% 20%, rgba(168,85,247,0.06) 0%, transparent 50%),
+                radial-gradient(circle at 50% 50%, rgba(192,132,252,0.03) 0%, transparent 60%);
+            animation: bgShift 20s ease-in-out infinite;
+            pointer-events: none; z-index: 0;
+        }
+
+        @keyframes bgShift {
+            0%,100% { transform: translate(0,0) rotate(0deg); }
+            33% { transform: translate(-2%,2%) rotate(1deg); }
+            66% { transform: translate(2%,-1%) rotate(-1deg); }
+        }
+
+        .container {
+            max-width: 900px; margin: 0 auto; padding: 24px 16px;
+            position: relative; z-index: 1;
+        }
+
+        /* Header */
+        .header {
+            text-align: center; padding: 40px 20px 30px; margin-bottom: 24px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border); border-radius: 20px;
+            position: relative; overflow: hidden;
+        }
+        .header::after {
+            content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+            background: linear-gradient(90deg, transparent, var(--accent-purple), var(--accent-bright), var(--accent-purple), transparent);
+        }
+        .header h1 {
+            font-size: 2rem; font-weight: 800; letter-spacing: 3px;
+            background: linear-gradient(135deg, var(--text-primary), var(--accent-highlight));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+            margin-bottom: 8px;
+        }
+        .header .subtitle {
+            color: var(--text-secondary); font-size: 0.9rem; letter-spacing: 2px;
+            text-transform: uppercase; margin-bottom: 16px;
+        }
+        .status-indicator { 
+display: inline-flex; align-items: center; gap: 8px;
+            font-size: 0.8rem; color: var(--text-secondary); font-weight: 500; letter-spacing: 1px;
+        }
+        .status-dot {
+            width: 8px; height: 8px; border-radius: 50%; background: var(--success);
+            box-shadow: 0 0 10px var(--success), 0 0 20px rgba(34,197,94,0.3);
+            animation: pulse 2s ease-in-out infinite;
+        }
+        @keyframes pulse {
+            0%,100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.7; transform: scale(1.2); }
+        }
+
+        /* Search Card */
+        .search-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border); border-radius: 20px;
+            padding: 32px 24px; margin-bottom: 24px;
+            transition: border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+        .search-card:hover {
+            border-color: var(--glass-border-hover);
+            box-shadow: 0 0 30px rgba(124,58,237,0.1);
+        }
+        .search-label {
+            display: block; font-size: 0.85rem; color: var(--text-secondary);
+            margin-bottom: 12px; letter-spacing: 1px; text-transform: uppercase;
+        }
+        .input-wrapper { position: relative; margin-bottom: 20px; }
+        .phone-input {
+            width: 100%; padding: 16px 20px; font-size: 1.1rem;
+            background: rgba(0,0,0,0.4); border: 1px solid var(--glass-border);
+            border-radius: 12px; color: var(--text-primary); outline: none;
+            transition: all 0.3s ease; font-family: inherit;
+        }
+        .phone-input:focus {
+            border-color: var(--accent-purple);
+            box-shadow: 0 0 20px rgba(124,58,237,0.2);
+        }
+        .phone-input::placeholder { color: rgba(161,161,170,0.5); }
+
+        .search-btn {
+            width: 100%; padding: 16px 24px; font-size: 1rem; font-weight: 700;
+            letter-spacing: 2px; text-transform: uppercase;
+            background: linear-gradient(135deg, var(--accent-purple), var(--accent-bright));
+            border: none; border-radius: 12px; color: white; cursor: pointer;
+            transition: all 0.3s ease; position: relative; overflow: hidden;
+        }
+        .search-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 30px rgba(124,58,237,0.4);
+        }
+        .search-btn:active:not(:disabled) { transform: translateY(0); }
+        .search-btn:disabled { opacity: 0.7; cursor: not-allowed; }
+        .search-btn .btn-text { position: relative; z-index: 1; }
+        .search-btn .btn-loader {
+            display: none; position: relative; z-index: 1;
+            align-items: center; gap: 8px;
+        }
+        .search-btn.loading .btn-text { display: none; }
+        .search-btn.loading .btn-loader { display: inline-flex; }
+        .spinner {
+            width: 18px; height: 18px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-top-color: white; border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .search-note {
+            text-align: center; margin-top: 16px;
+            font-size: 0.75rem; color: rgba(161,161,170,0.6); font-style: italic;
+        }
+
+        /* Proxy Status Bar */
+        .proxy-status-bar {
+            display: none; margin-top: 16px; padding-top: 16px;
+            border-top: 1px solid var(--glass-border);
+        }
+        .proxy-status-bar.active { display: block; }
+        .proxy-status-row {
+            display: flex; align-items: center; gap: 10px;
+            font-size: 0.75rem; color: var(--text-secondary);
+        }
+        .proxy-status-row .dot {
+            width: 6px; height: 6px; border-radius: 50%;
+        }
+        .proxy-status-row.active .dot { background: var(--success); box-shadow: 0 0 6px var(--success); }
+        .proxy-status-row.fallback .dot { background: var(--warning); box-shadow: 0 0 6px var(--warning); }
+        .proxy-status-row.failed .dot { background: var(--error); box-shadow: 0 0 6px var(--error); }
+        .proxy-name { font-weight: 600; color: var(--text-primary); }
+
+        /* API Status */
+        .api-status-bar {
+            display: flex; gap: 12px; margin-bottom: 24px; flex-wrap: wrap;
+        }
+
+        .api-status-item {
+            flex: 1; min-width: 140px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border); border-radius: 12px;
+            padding: 14px 18px;
+            display: flex; align-items: center; justify-content: space-between;
+            transition: all 0.3s ease;
+        }
+        .api-status-item:hover { border-color: var(--glass-border-hover); }
+        .api-status-label {
+            font-size: 0.8rem; font-weight: 600; letter-spacing: 1px;
+            color: var(--text-secondary);
+        }
+        .api-status-badge {
+            display: flex; align-items: center; gap: 6px;
+            font-size: 0.75rem; font-weight: 600; letter-spacing: 0.5px;
+        }
+        .api-status-badge .dot { width: 6px; height: 6px; border-radius: 50%; }
+        .api-status-badge.waiting { color: var(--text-secondary); }
+        .api-status-badge.waiting .dot { background: var(--text-secondary); }
+        .api-status-badge.fetching { color: var(--warning); }
+        .api-status-badge.fetching .dot { background: var(--warning); animation: pulse 1s infinite; }
+        .api-status-badge.success { color: var(--success); }
+        .api-status-badge.success .dot { background: var(--success); box-shadow: 0 0 8px var(--success); }
+        .api-status-badge.error { color: var(--error); }
+        .api-status-badge.error .dot { background: var(--error); box-shadow: 0 0 8px var(--error); }
+
+        /* Response Section */
+        .response-section { display: none; }
+        .response-section.active { display: block; animation: fadeIn 0.5s ease; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .response-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border); border-radius: 20px;
+            overflow: hidden;
+        }
+        .response-header {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 18px 24px; border-bottom: 1px solid var(--glass-border);
+            flex-wrap: wrap; gap: 12px;
+        }
+        .response-title {
+            font-size: 0.9rem; font-weight: 700; letter-spacing: 1.5px;
+            text-transform: uppercase; color: var(--accent-highlight);
+        }
+        .response-actions {
+            display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+        }
+        .action-btn {
+            padding: 8px 16px; font-size: 0.75rem; font-weight: 600;
+            letter-spacing: 0.5px;
+            background: rgba(124,58,237,0.15); border: 1px solid var(--glass-border);
+            border-radius: 8px; color: var(--text-primary); cursor: pointer;
+            transition: all 0.2s ease; font-family: inherit;
+        }
+        .action-btn:hover {
+            background: rgba(124,58,237,0.3); border-color: var(--accent-purple);
+        }
+        .action-btn.active {
+            background: var(--accent-purple); border-color: var(--accent-purple);
+        }
+        .toggle-group {
+            display: flex; background: rgba(0,0,0,0.3);
+            border-radius: 8px; padding: 3px;
+            border: 1px solid var(--glass-border);
+        }
+        .toggle-btn {
+            padding: 6px 14px; font-size: 0.7rem; font-weight: 600;
+            letter-spacing: 0.5px; background: transparent; border: none;
+            border-radius: 6px; color: var(--text-secondary); cursor: pointer;
+            transition: all 0.2s ease; font-family: inherit;
+        }
+        .toggle-btn.active { background: var(--accent-purple); color: white; }
+
+        /* JSON Viewer */
+        .json-viewer {
+            padding: 20px 24px; overflow-x: auto;
+            max-height: 600px; overflow-y: auto;
+        }
+        .json-viewer::-webkit-scrollbar { width: 6px; height: 6px; }
+        .json-viewer::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); border-radius: 3px; }
+        .json-viewer::-webkit-scrollbar-thumb { background: var(--accent-purple); border-radius: 3px; }
+        .json-content {
+            font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+            font-size: 0.85rem; line-height: 1.7;
+            white-space: pre-wrap; word-break: break-word;
+        }
+        .json-key { color: #93c5fd; }
+        .json-string { color: #86efac; }
+        .json-number { color: #fca5a5; }
+
+        .json-boolean { color: #fbbf24; }
+        .json-null { color: #a1a1aa; }
+        .json-bracket { color: #c084fc; }
+
+        /* Empty State */
+        .empty-state {
+            text-align: center; padding: 60px 20px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border); border-radius: 20px;
+            margin-bottom: 24px;
+        }
+        .empty-icon {
+            width: 60px; height: 60px; margin: 0 auto 20px;
+            border: 2px solid var(--accent-purple); border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            position: relative;
+        }
+        .empty-icon::before {
+            content: ''; width: 20px; height: 20px;
+            border: 2px solid var(--accent-bright); border-radius: 50%; opacity: 0.6;
+        }
+        .empty-icon::after {
+            content: ''; position: absolute;
+            width: 8px; height: 8px; background: var(--accent-highlight);
+            border-radius: 50%; top: 10px; right: 10px;
+            animation: pulse 2s infinite;
+        }
+        .empty-title { font-size: 1.1rem; font-weight: 700; color: var(--text-primary); margin-bottom: 8px; letter-spacing: 1px; }
+        .empty-desc { color: var(--text-secondary); font-size: 0.9rem; }
+
+        /* Loading State */
+        .loading-state {
+            display: none; text-align: center; padding: 60px 20px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border); border-radius: 20px;
+            margin-bottom: 24px;
+        }
+        .loading-state.active { display: block; animation: fadeIn 0.3s ease; }
+        .loading-state .main-loader {
+            width: 50px; height: 50px;
+            border: 3px solid rgba(124,58,237,0.2);
+            border-top-color: var(--accent-purple); border-radius: 50%;
+            margin: 0 auto 24px; animation: spin 1s linear infinite;
+        }
+        .loading-title { font-size: 1.1rem; font-weight: 700; color: var(--text-primary); margin-bottom: 8px; letter-spacing: 1px; }
+        .loading-desc { color: var(--text-secondary); font-size: 0.9rem; }
+
+        /* Error Messages */
+        .error-container { display: none; margin-bottom: 24px; }
+        .error-container.active { display: block; animation: fadeIn 0.3s ease; }
+        .error-card {
+            background: rgba(239,68,68,0.08);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(239,68,68,0.2); border-radius: 16px;
+            padding: 20px 24px;
+            display: flex; align-items: flex-start; gap: 14px;
+        }
+        .error-card.info {
+            background: rgba(59,130,246,0.08);
+            border-color: rgba(59,130,246,0.2);
+        }
+        .error-card.info .error-icon { background: rgba(59,130,246,0.15); }
+        .error-card.info .error-content h4 { color: #93c5fd; }
+        .error-icon {
+            width: 36px; height: 36px; border-radius: 10px;
+            background: rgba(239,68,68,0.15);
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0; font-size: 1.1rem; font-weight: 700;
+        }
+        .error-content h4 { font-size: 0.95rem; font-weight: 700; color: #fca5a5; margin-bottom: 4px; }
+        .error-content p { font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5; }
+        .error-content code {
+            background: rgba(124,58,237,0.15); padding: 1px 5px;
+            border-radius: 4px; color: var(--accent-highlight);
+            font-family: 'SF Mono', monospace; font-size: 0.8rem;
+        }
+
+        /* Footer */
+        .footer { text-align: center; padding: 40px 20px 30px; margin-top: 20px; }
+        .footer-brand { font-size: 1rem; font-weight: 700; letter-spacing: 2px; color: var(--text-primary); margin-bottom: 4px; }
+        .footer-tagline { font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 20px; letter-spacing: 1px; }
+        .footer-divider { width: 40px; height: 2px; background: linear-gradient(90deg, transparent, var(--accent-purple), transparent); margin: 0 auto 20px; }
+        .footer-info { display: flex; flex-direction: column; gap: 6px; font-size: 0.8rem; color: var(--text-secondary); }
+        .footer-info a { color: var(--accent-bright); text-decoration: none; transition: color 0.2s ease; }
+        .footer-info a:hover { color: var(--accent-highlight); }
+        .footer-info .dev-name { font-weight: 700; color: var(--text-primary); letter-spacing: 1px; }
+
+        /* Session History */
+        .history-section { display: none; margin-bottom: 24px; }
+        .history-section.active { display: block; }
+        .history-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+        .history-title { font-size: 0.8rem; font-weight: 600; letter-spacing: 1px; color: var(--text-secondary); text-transform: uppercase; }
+        .clear-btn {
+            font-size: 0.7rem; padding: 4px 10px;
+            background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.2);
+            border-radius: 6px; color: var(--error); cursor: pointer;
+            transition: all 0.2s ease; font-family: inherit;
+        }
+        .clear-btn:hover { background: rgba(239,68,68,0.2); }
+        .history-list { display: flex; flex-wrap: wrap; gap: 8px; }
+        .history-item {
+            padding: 6px 14px; background: rgba(124,58,237,0.1);
+            border: 1px solid var(--glass-border); border-radius: 8px;
+            font-size: 0.8rem; color: var(--text-secondary); cursor: pointer;
+            transition: all 0.2s ease; font-family: inherit;
+        }
+        .history-item:hover { background: rgba(124,58,237,0.2); border-color: var(--accent-purple); color: var(--text-primary); }
+
+        /* Toast */
+        .toast {
+            position: fixed; bottom: 30px; left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border); border-radius: 12px;
+            padding: 14px 24px; font-size: 0.85rem; color: var(--text-primary);
+            z-index: 1000; opacity: 0;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            pointer-events: none; white-space: nowrap;
+        }
+        .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+        .toast.success { border-color: var(--success); }
+        .toast.error { border-color: var(--error); }
+
+        /* Reduced motion */
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+
+        /* Responsive */
+        @media (max-width: 640px) {
+            .container { padding: 12px; }
+            .header h1 { font-size: 1.5rem; }
+            .search-card { padding: 24px 16px; }
+            .api-status-bar { flex-direction: column; }
+            .response-header { flex-direction: column; align-items: flex-start; }
+            .json-viewer { padding: 16px; max-height: 400px; }
+            .json-content { font-size: 0.75rem; }
+        }
+        @media (min-width: 641px) and (max-width: 768px) {
+            .header h1 { font-size: 1.7rem; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>NUM INFO OSINT</h1>
+            <p class="subtitle">Phone Intelligence • Authorized Lookup</p>
+            <div class="status-indicator">
+                <span class="status-dot"></span>
+                <span>SYSTEM READY</span>
+            </div>
+        </header>
+
+        <div class="search-card">
+            <label class="search-label">Phone Number</label>
+            <div class="input-wrapper">
+                <input type="text" class="phone-input" id="phoneInput"
+                    placeholder="Enter phone number..." autocomplete="off" inputmode="tel">
+            </div>
+            <button class="search-btn" id="searchBtn" onclick="performSearch()">
+                <span class="btn-text">SEARCH NUMBER</span>
+                <span class="btn-loader">
+                    <span class="spinner"></span>
+                    FETCHING DATA...
+                </span>
+            </button>
+            <p class="search-note">Use only numbers you are authorized to investigate.</p>
+
+            <div class="proxy-status-bar" id="proxyStatusBar">
+                <div class="proxy-status-row active" id="proxyStatusRow">
+                    <span class="dot"></span>
+                    <span>Proxy: <span class="proxy-name" id="proxyName">Auto</span></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="history-section" id="historySection">
+            <div class="history-header">
+                <span class="history-title">Recent Searches</span>
+                <button class="clear-btn" onclick="clearHistory()">CLEAR SESSION</button>
+            </div>
+            <div class="history-list" id="historyList"></div>
+        </div>
+
+        <div class="api-status-bar" id="apiStatusBar" style="display:none;">
+            <div class="api-status-item">
+                <span class="api-status-label">API 01</span>
+                <span class="api-status-badge waiting" id="api1Status">
+                    <span class="dot"></span><span class="text">WAITING</span>
+                </span>
+            </div>
+            <div class="api-status-item">
+                <span class="api-status-label">API 02</span>
+                <span class="api-status-badge waiting" id="api2Status">
+                    <span class="dot"></span><span class="text">WAITING</span>
+                </span>
+            </div>
+        </div>
+
+        <div class="loading-state" id="loadingState">
+            <div class="main-loader"></div>
+            <div class="loading-title">ANALYZING NUMBER...</div>
+            <div class="loading-desc">Connecting to data sources</div>
+        </div>
+
+        <div class="error-container" id="errorContainer">
+            <div class="error-card" id="errorCard">
+                <div class="error-icon" id="errorIcon">!</div>
+                <div class="error-content">
+                    <h4 id="errorTitle">Error</h4>
+                    <p id="errorMessage">Something went wrong.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="empty-state" id="emptyState">
+            <div class="empty-icon"></div>
+            <div class="empty-title">READY FOR LOOKUP</div>
+            <div class="empty-desc">Enter an authorized phone number<br>to retrieve available information.</div>
+        </div>
+
+        <div class="response-section" id="responseSection">
+            <div class="response-card">
+                <div class="response-header">
+                    <span class="response-title">Unified Intelligence Response</span>
+                    <div class="response-actions">
+                        <div class="toggle-group">
+                            <button class="toggle-btn active" id="btnPretty" onclick="setViewMode('pretty')">PRETTY</button>
+                            <button class="toggle-btn" id="btnRaw" onclick="setViewMode('raw')">RAW</button>
+                        </div>
+                        <button class="action-btn" id="copyBtn" onclick="copyJson()">COPY JSON</button>
+                    </div>
+                </div>
+                <div class="json-viewer">
+                    <pre class="json-content" id="jsonContent"></pre>
+                </div>
+            </div>
+        </div>
+
+        <footer class="footer">
+            <div class="footer-brand">NUM INFO OSINT</div>
+            <div class="footer-tagline">Authorized Intelligence Viewer</div>
+            <div class="footer-divider"></div>
+            <div class="footer-info">
+                <span>Developer</span>
+                <span class="dev-name">YUVRAJ</span>
+                <span>Telegram <a href="https://t.me/ikwth" target="_blank" rel="noopener noreferrer">@ikwth</a></span>
+            </div>
+        </footer>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+
+        // ============================================
+        // CONFIGURATION — BUILT-IN PROXY FALLBACKS
+        // ============================================
+        // These proxies bypass browser CORS restrictions.
+        // The app tries each one automatically until one works.
+        const PROXY_LIST = [
+            { name: "CORS.lol", url: "https://api.cors.lol/?url=" },
+            { name: "CorsProxy.io", url: "https://corsproxy.io/?url=" },
+            { name: "CORS.SH", url: "https://proxy.cors.sh/" },
+            { name: "AllOrigins", url: "https://api.allorigins.win/raw?url=" }
+        ];
+
+        const CONFIG = {
+            API1: "https://num-to-info.sauravsingh2111.workers.dev/lookup/",
+            API2: "https://rohittruecallerapi.vercel.app/info?number=",
+            TIMEOUT_MS: 20000,
+            RETRY_DELAY_MS: 800
+        };
+
+        // ============================================
+        // STATE
+        // ============================================
+        let currentData = null;
+        let viewMode = 'pretty';
+        let sessionHistory = [];
+        let workingProxyIndex = -1; // -1 = not yet determined
+
+        // ============================================
+        // DOM REFERENCES
+        // ============================================
+        const phoneInput = document.getElementById('phoneInput');
+        const searchBtn = document.getElementById('searchBtn');
+        const apiStatusBar = document.getElementById('apiStatusBar');
+        const api1Status = document.getElementById('api1Status');
+        const api2Status = document.getElementById('api2Status');
+        const loadingState = document.getElementById('loadingState');
+        const errorContainer = document.getElementById('errorContainer');
+        const errorCard = document.getElementById('errorCard');
+        const errorIcon = document.getElementById('errorIcon');
+        const emptyState = document.getElementById('emptyState');
+        const responseSection = document.getElementById('responseSection');
+        const jsonContent = document.getElementById('jsonContent');
+        const historySection = document.getElementById('historySection');
+        const historyList = document.getElementById('historyList');
+        const toast = document.getElementById('toast');
+        const proxyStatusBar = document.getElementById('proxyStatusBar');
+        const proxyStatusRow = document.getElementById('proxyStatusRow');
+        const proxyNameEl = document.getElementById('proxyName');
+
+        // ============================================
+        // EVENT LISTENERS
+        // ============================================
+        phoneInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') performSearch(); });
+
+        // ============================================
+        // PROXY STATUS UI
+        // ============================================
+        function showProxyStatus(name, status) {
+            proxyStatusBar.classList.add('active');
+
+            proxyStatusRow.className = 'proxy-status-row ' + status;
+            proxyNameEl.textContent = name;
+        }
+
+        // ============================================
+        // API STATUS HELPERS
+        // ============================================
+        function setApiStatus(element, state) {
+            element.className = 'api-status-badge ' + state;
+            const textEl = element.querySelector('.text');
+            const states = { waiting: 'WAITING', fetching: 'FETCHING', success: 'SUCCESS', error: 'ERROR' };
+            textEl.textContent = states[state] || state.toUpperCase();
+        }
+
+        // ============================================
+        // FETCH WITH TIMEOUT
+        // ============================================
+        async function fetchWithTimeout(url, options = {}) {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), CONFIG.TIMEOUT_MS);
+            try {
+                const response = await fetch(url, { ...options, signal: controller.signal });
+                clearTimeout(timeoutId);
+                return response;
+            } catch (error) {
+                clearTimeout(timeoutId);
+                throw error;
+            }
+        }
+
+        // ============================================
+        // BUILD URL WITH PROXY
+        // ============================================
+        function buildUrl(apiBase, number, proxyUrl) {
+            const directUrl = apiBase + number;
+            if (proxyUrl) {
+                // Handle different proxy URL formats
+                if (proxyUrl.includes('?url=') || proxyUrl.includes('?quest=')) {
+                    return proxyUrl + encodeURIComponent(directUrl);
+                }
+                return proxyUrl + directUrl;
+            }
+            return directUrl;
+        }
+
+        // ============================================
+        // TRY PROXY — attempts to fetch through a proxy
+        // Returns { success: true, response } or { success: false, error }
+
+        // ============================================
+        async function tryProxy(apiBase, number, proxy) {
+            const url = buildUrl(apiBase, number, proxy.url);
+            try {
+                const response = await fetchWithTimeout(url);
+                if (!response.ok) {
+                    return { success: false, error: 'HTTP ' + response.status };
+                }
+                const text = await response.text();
+                return { success: true, text: text };
+            } catch (err) {
+                return { success: false, error: err.message || 'Network error' };
+            }
+        }
+
+        // ============================================
+        // FETCH API WITH AUTO PROXY FALLBACK
+        // Tries each proxy in PROXY_LIST until one works
+        // ============================================
+        async function fetchApiWithFallback(apiBase, number, apiLabel) {
+            // If we already found a working proxy, try it first
+            if (workingProxyIndex >= 0) {
+                const proxy = PROXY_LIST[workingProxyIndex];
+                showProxyStatus(proxy.name, 'active');
+                const result = await tryProxy(apiBase, number, proxy);
+                if (result.success) {
+                    return { success: true, text: result.text, proxy: proxy.name };
+                }
+                // Working proxy failed, reset and try all
+                workingProxyIndex = -1;
+            }
+
+            // Try each proxy in order
+            for (let i = 0; i < PROXY_LIST.length; i++) {
+                const proxy = PROXY_LIST[i];
+                showProxyStatus(proxy.name + ' (try ' + (i+1) + '/' + PROXY_LIST.length + ')', 'fallback');
+                const result = await tryProxy(apiBase, number, proxy);
+                if (result.success) {
+                    workingProxyIndex = i; // Remember this proxy works
+                    showProxyStatus(proxy.name, 'active');
+                    return { success: true, text: result.text, proxy: proxy.name };
+                }
+                // Small delay before trying next proxy
+                if (i < PROXY_LIST.length - 1) {
+                    await new Promise(r => setTimeout(r, CONFIG.RETRY_DELAY_MS));
+                }
+            }
+
+            // All proxies failed
+            showProxyStatus('All proxies failed', 'failed');
+            return { success: false, error: 'All CORS proxies failed. The APIs may be down or blocked.' };
+        }
+
+        // ============================================
+        // VALIDATE PHONE NUMBER
+        // ============================================
+        function validatePhoneNumber(num) {
+            const cleaned = num.replace(/\\s/g, '');
+            return /^[+]?[0-9]{7,15}$/.test(cleaned);
+        }
+        function cleanNumber(num) { return num.replace(/\\s/g, '').trim(); }
+
+        // ============================================
+        // SHOW TOAST
+        // ============================================
+        function showToast(message, type) {
+            toast.textContent = message;
+            toast.className = 'toast ' + type + ' show';
+            setTimeout(() => { toast.classList.remove('show'); }, 2500);
+        }
+
+        // ============================================
+        // SHOW / HIDE ERROR
+        // ============================================
+        function showError(title, message, type) {
+            document.getElementById('errorTitle').textContent = title;
+            document.getElementById('errorMessage').innerHTML = message;
+            errorCard.className = 'error-card ' + (type === 'info' ? 'info' : '');
+            errorIcon.textContent = type === 'info' ? 'i' : '!';
+            errorContainer.classList.add('active');
+        }
+        function hideError() { errorContainer.classList.remove('active'); }
+
+        // ============================================
+        // HISTORY
+        // ============================================
+        function addToHistory(number) {
+            if (!sessionHistory.includes(number)) {
+                sessionHistory.unshift(number);
+                if (sessionHistory.length > 10) sessionHistory.pop();
+                renderHistory();
+            }
+        }
+        function renderHistory() {
+            if (sessionHistory.length === 0) { historySection.classList.remove('active'); return; }
+            historySection.classList.add('active');
+historyList.innerHTML = sessionHistory.map(num =>
+                `<button class="history-item" onclick="searchFromHistory('${num}')">${num}</button>`
+            ).join('');
+        }
+        function clearHistory() { sessionHistory = []; renderHistory(); }
+        function searchFromHistory(number) { phoneInput.value = number; performSearch(); }
+
+        // ============================================
+        // SYNTAX HIGHLIGHT JSON
+        // ============================================
+        function syntaxHighlight(json) {
+            if (typeof json !== 'string') json = JSON.stringify(json, null, 2);
+            json = json.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            return json.replace(
+                /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*")(\s*:\s*)?|\b(true|false|null)\b|\b-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?/g,
+                function (match) {
+                    let cls = 'json-number';
+                    if (/^"/.test(match)) {
+                        if (/:$/.test(match)) {
+                            cls = 'json-key';
+                            match = match.slice(0, -1) + '</span><span class="json-bracket">:</span>';
+                            return '<span class="' + cls + '">' + match;
+                        }
+                        cls = 'json-string';
+                    } else if (/true|false/.test(match)) { cls = 'json-boolean'; }
+                    else if (/null/.test(match)) { cls = 'json-null'; }
+                    return '<span class="' + cls + '">' + match + '</span>';
+                }
+            );
+        }
+
+        // ============================================
+        // RENDER JSON
+        // ============================================
+        function renderJson() {
+            if (!currentData) return;
+            let jsonStr;
+            if (viewMode === 'pretty') {
+                jsonStr = JSON.stringify(currentData, null, 2);
+                jsonContent.innerHTML = syntaxHighlight(jsonStr);
+            } else {
+                jsonStr = JSON.stringify(currentData);
+                jsonContent.textContent = jsonStr;
+            }
+        }
+        function setViewMode(mode) {
+            viewMode = mode;
+            document.getElementById('btnPretty').classList.toggle('active', mode === 'pretty');
+            document.getElementById('btnRaw').classList.toggle('active', mode === 'raw');
+            renderJson();
+        }
+
+        // ============================================
+        // COPY JSON
+        // ============================================
+        async function copyJson() {
+            if (!currentData) return;
+            const jsonStr = JSON.stringify(currentData, null, 2);
+            try {
+                await navigator.clipboard.writeText(jsonStr);
+                showToast('JSON copied to clipboard', 'success');
+            } catch (err) {
+                const textarea = document.createElement('textarea');
+                textarea.value = jsonStr;
+                textarea.style.position = 'fixed'; textarea.style.opacity = '0';
+                document.body.appendChild(textarea); textarea.select();
+                document.execCommand('copy'); document.body.removeChild(textarea);
+                showToast('JSON copied to clipboard', 'success');
+            }
+        }
+
+        // ============================================
+        // REMOVE CREDIT FIELDS FROM API 1
+        // ============================================
+        function sanitizeApi1Data(data) {
+            if (!data || typeof data !== 'object') return data;
+            const result = {};
+            const creditFields = ['credit','credits','attribution','source_credit','api_credit','channel_credit','developer','dev'];
+            for (const key in data) {
+                if (data.hasOwnProperty(key)) {
+                    const lowerKey = key.toLowerCase();
+                    let isCredit = false;
+                    for (const cf of creditFields) { if (lowerKey.includes(cf)) { isCredit = true; break; } }
+                    if (!isCredit) result[key] = data[key];
+                }
+            }
+            return result;
+        }
+
+// PERFORM SEARCH
+        // ============================================
+        async function performSearch() {
+            const rawInput = phoneInput.value.trim();
+            const number = cleanNumber(rawInput);
+
+            if (!number) { showError('Invalid Input', 'Please enter a phone number.'); return; }
+            if (!validatePhoneNumber(number)) {
+                showError('Invalid Format', 'Please enter a valid phone number (7-15 digits, optional + prefix).');
+                return;
+            }
+
+            // Reset UI
+            hideError();
+            emptyState.style.display = 'none';
+            responseSection.classList.remove('active');
+            apiStatusBar.style.display = 'flex';
+            loadingState.classList.add('active');
+            searchBtn.disabled = true;
+            searchBtn.classList.add('loading');
+            proxyStatusBar.classList.add('active');
+
+            setApiStatus(api1Status, 'fetching');
+            setApiStatus(api2Status, 'fetching');
+
+            let api1Data = null, api2Data = null;
+            let api1Error = null, api2Error = null;
+            let api1Proxy = null, api2Proxy = null;
+
+            // Fetch API 1 with auto proxy fallback
+            const api1Promise = (async () => {
+                try {
+                    const result = await fetchApiWithFallback(CONFIG.API1, number, 'API 01');
+                    if (!result.success) {
+                        throw new Error(result.error);
+                    }
+                    api1Proxy = result.proxy;
+                    let parsed;
+                    try { parsed = JSON.parse(result.text); }
+                    catch (e) { throw new Error('Malformed JSON response'); }
+                    api1Data = sanitizeApi1Data(parsed);
+                    setApiStatus(api1Status, 'success');
+                } catch (err) {
+                    api1Error = err.message || 'Failed to fetch';
+                    setApiStatus(api1Status, 'error');
+                    console.error('API 1 Error:', err);
+                }
+            })();
+
+            // Fetch API 2 with auto proxy fallback
+            const api2Promise = (async () => {
+                try {
+                    const result = await fetchApiWithFallback(CONFIG.API2, number, 'API 02');
+                    if (!result.success) {
+                        throw new Error(result.error);
+                    }
+                    api2Proxy = result.proxy;
+                    let parsed;
+                    try { parsed = JSON.parse(result.text); }
+                    catch (e) { throw new Error('Malformed JSON response'); }
+                    api2Data = parsed;
+                    setApiStatus(api2Status, 'success');
+                } catch (err) {
+                    api2Error = err.message || 'Failed to fetch';
+                    setApiStatus(api2Status, 'error');
+                    console.error('API 2 Error:', err);
+                }
+            })();
+
+            await Promise.all([api1Promise, api2Promise]);
+
+            loadingState.classList.remove('active');
+            searchBtn.disabled = false;
+            searchBtn.classList.remove('loading');
+
+            // Both failed
+            if (api1Error && api2Error) {
+                showError(
+                    'All Data Sources Unavailable',
+                    'API 01: ' + api1Error + '<br>API 02: ' + api2Error + '<br><br>' +
+                    'The APIs may be temporarily down, rate-limited, or all CORS proxies are blocked.<br>' +
+                    'Please try again in a few moments.',
+                    'error'
+                );
+                apiStatusBar.style.display = 'none';
+                return;
+            }
+
+            // Individual errors
+            if (api1Error) {
+                showError('API 01 Failed', api1Error + '<br>Displaying available data from API 02.', 'error');
+            }
+            if (api2Error) {
+                showError('API 02 Failed', api2Error + '<br>Displaying available data from API 01.', 'error');
+    }
+
+            // Build unified response
+            const unified = {
+                query: number,
+                timestamp: new Date().toISOString(),
+                _meta: {
+                    proxy_used_api1: api1Proxy || null,
+                    proxy_used_api2: api2Proxy || null
+                },
+                api_1: api1Error ? { _error: api1Error } : api1Data,
+                api_2: api2Error ? { _error: api2Error } : api2Data
+            };
+
+            currentData = unified;
+            addToHistory(number);
+            renderJson();
+            responseSection.classList.add('active');
+        }
+    </script>
+</body>
+</html>
